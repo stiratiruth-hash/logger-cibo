@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diario">
+<!-- niente apple-mobile-web-app-status-bar-style: rende sfocato il bordo in alto (esperienza di Leone) -->
+<link rel="apple-touch-icon" href="icona.png">
+<title>Diario cibo</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header>
+  <span class="brand">Diario<small>v1</small></span>
+  <button type="button" id="sync" aria-label="Voci inviate"><span class="dot"></span><span id="syncTxt">—</span></button>
+  <button class="icon-btn" id="zahnrad" type="button" aria-label="Impostazioni">⚙︎</button>
+</header>
+
+<!-- scorre solo #inhalt: testata e barra in basso sono righe fisse della pagina -->
+<main id="inhalt">
+<section id="s-diario">
+  <div class="giorno-nav">
+    <button class="icon-btn" id="g-prima" type="button" aria-label="Giorno prima">‹</button>
+    <label class="g-tag"><span id="g-txt">Oggi</span><input type="date" id="g-data" aria-label="Scegli il giorno"></label>
+    <button class="icon-btn" id="g-dopo" type="button" aria-label="Giorno dopo">›</button>
+  </div>
+
+  <div class="card" id="riepilogo" aria-live="polite"></div>
+  <div id="avvisi"></div>
+
+  <div class="card acqua">
+    <div class="acqua-riga">
+      <span>💧 Acqua <b id="acqua-ml">0 ml</b> <small id="acqua-ca"></small></span>
+      <span class="acqua-btn">
+        <button class="chip" type="button" data-ml="250">+250</button>
+        <button class="chip" type="button" data-ml="500">+500</button>
+      </span>
+    </div>
+  </div>
+
+  <div id="pasti"></div>
+  <div id="etichette"></div>
+
+  <details class="card" id="nutrienti">
+    <summary>Nutrienti del giorno</summary>
+    <div id="nutrienti-in"></div>
+  </details>
+  <p class="hint centro" id="stand"></p>
+</section>
+
+<section id="s-impostazioni" hidden>
+  <div class="card">
+    <h2>Obiettivi del giorno</h2>
+    <div class="seg profili" id="profili">
+      <button type="button" data-p="miei">I miei<br><small>valori</small></button>
+      <button type="button" data-p="mant">Manteni-<br><small>mento</small></button>
+      <button type="button" data-p="deficit">Deficit<br><small>−300</small></button>
+      <button type="button" data-p="crescita">Crescita<br><small>+200</small></button>
+    </div>
+    <p class="hint" id="profilo-info"></p>
+    <div class="campi">
+      <label>Calorie <span><input id="s-kcal" inputmode="numeric"> kcal</span></label>
+      <label>Proteine <span><input id="s-prot" inputmode="numeric"> g</span></label>
+      <label>Calcio (cibo + acqua) <span><input id="s-ca" inputmode="numeric"> mg</span></label>
+      <label>Cena al massimo <span><input id="s-cena" inputmode="numeric"> kcal</span></label>
+      <label>Calcio della tua acqua <span><input id="s-cal" inputmode="numeric"> mg/L</span></label>
+    </div>
+    <p class="hint">Con "I miei valori" vale anche la regola dei passi: sopra 8.000 passi, +100 kcal ogni 5.000 (massimo +200). I passi arrivano da Oura.</p>
+  </div>
+  <div class="card">
+    <h2>Io</h2>
+    <div class="campi">
+      <label>Peso <span><input id="s-peso" inputmode="decimal"> kg</span></label>
+      <label>Altezza <span><input id="s-alt" inputmode="numeric"> cm</span></label>
+      <label>Età <span><input id="s-eta" inputmode="numeric"> anni</span></label>
+    </div>
+    <h3>Movimento (serve solo se Oura non risponde)</h3>
+    <div class="seg" id="s-att">
+      <button type="button" data-f="1.2">poco</button>
+      <button type="button" data-f="1.375">normale</button>
+      <button type="button" data-f="1.55">tanto</button>
+    </div>
+  </div>
+  <button class="go" id="s-salva" type="button">Salva</button>
+
+  <div class="card">
+    <h2>Chiave di accesso</h2>
+    <p class="hint">Serve una volta sola: la chiave che crei su GitHub per l'archivio <b>logger-cibo-dati</b>. Resta solo su questo telefono. <span id="tok-st"></span></p>
+    <input type="password" id="tok" aria-label="Chiave GitHub" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="go" id="tok-salva" type="button">Salva la chiave</button>
+  </div>
+  <div class="card">
+    <h2>Invio</h2>
+    <p class="hint" id="q-info">—</p>
+    <button class="go sek" id="flush" type="button">Invia adesso</button>
+    <button class="go sek" id="ricalcola" type="button">Ricalcola i conti</button>
+    <p class="hint">Versione 1 · dicembre 2026</p>
+  </div>
+  <button class="go sek" id="s-chiudi" type="button">Torna al diario</button>
+</section>
+</main>
+
+<nav id="barra">
+  <button type="button" id="apri-plus" class="barra-btn">＋ Mangiato</button>
+  <button type="button" id="apri-etichetta" class="barra-btn sek">🏷️ Etichetta</button>
+</nav>
+
+<!-- ============ + Mangiato ============ -->
+<div class="blatt" id="plus" hidden>
+  <div class="blatt-in blatt-hoch">
+    <div class="blatt-kopf">
+      <button class="link" id="plus-indietro" type="button" hidden>‹ indietro</button>
+      <b id="plus-titolo">Cosa hai mangiato?</b>
+      <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button>
+    </div>
+    <div class="seg pasto" id="pasto">
+      <button type="button" data-p="colazione">Colazione</button>
+      <button type="button" data-p="spuntino">Spuntino</button>
+      <button type="button" data-p="pranzo">Pranzo</button>
+      <button type="button" data-p="merenda">Merenda</button>
+      <button type="button" data-p="cena">Cena</button>
+    </div>
+    <div id="plus-lista">
+      <input id="cerca" type="search" autocomplete="off" aria-label="Cerca un prodotto" placeholder="Cerca un prodotto …">
+      <div class="seg" id="lista-tipo">
+        <button type="button" data-r="recenti" aria-pressed="true">Recenti</button>
+        <button type="button" data-r="frequenti">Più usati</button>
+        <button type="button" data-r="tutti">Tutti</button>
+      </div>
+      <div id="lista" class="lista"></div>
+    </div>
+    <div class="plus-knoepfe" id="plus-knoepfe">
+      <button class="k" type="button" data-box="testo">✎<small>Scrivi</small></button>
+      <button class="k" type="button" data-box="foto">📷<small>Foto del piatto</small></button>
+    </div>
+
+    <div id="box-prodotto" class="box" hidden>
+      <h2 id="p-nome"></h2>
+      <p class="hint" id="p-100"></p>
+      <div class="ze-feld"><input type="text" id="p-g" inputmode="decimal" autocomplete="off" aria-label="Quantità"><span id="p-unita">g</span></div>
+      <div class="quick" id="p-quick"></div>
+      <p class="ausgabe" id="p-out">—</p>
+      <button class="go" id="p-invia" type="button">Aggiungi</button>
+    </div>
+
+    <div id="box-testo" class="box" hidden>
+      <textarea id="t-testo" aria-label="Cosa hai mangiato" placeholder="Es.: pasta al pomodoro, circa 80 g di pasta, un filo d'olio e parmigiano"></textarea>
+      <div id="t-fotos"></div>
+      <p class="hint">Puoi anche dettare: tocca il microfono 🎙 sulla tastiera dell'iPhone.</p>
+      <button class="go" id="t-invia" type="button">Aggiungi</button>
+      <p class="hint">Claude stima le calorie in circa 1–2 minuti. Il piatto poi resta nella lista, da scegliere la prossima volta.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Etichetta ============ -->
+<div class="blatt" id="etichetta" hidden>
+  <div class="blatt-in blatt-hoch">
+    <div class="blatt-kopf"><b>Nuovo prodotto dall'etichetta</b>
+      <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button></div>
+    <p class="hint">Fotografa il davanti della confezione e la tabella dei valori nutrizionali. <b>Non conta come mangiato:</b> crea solo il prodotto da scegliere dopo.</p>
+    <div id="e-fotos"></div>
+    <input id="e-nome" type="text" autocomplete="off" aria-label="Nome del prodotto" placeholder="Nome (facoltativo)">
+    <button class="go" id="e-invia" type="button">Crea il prodotto</button>
+    <p class="hint" id="e-conta"></p>
+  </div>
+</div>
+
+<!-- ============ Una voce ============ -->
+<div class="blatt" id="voce" hidden>
+  <div class="blatt-in blatt-hoch">
+    <div class="blatt-kopf"><b id="v-titolo">Voce</b>
+      <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button></div>
+    <div id="v-info"></div>
+    <div id="v-modifica">
+      <h3 id="v-q-lab">Quantità</h3>
+      <div class="ze-feld"><input type="text" id="v-q" inputmode="decimal" autocomplete="off" aria-label="Quantità"><span id="v-q-unita">g</span></div>
+      <h3>Pasto</h3>
+      <div class="seg pasto" id="v-pasto">
+        <button type="button" data-p="colazione">Colazione</button>
+        <button type="button" data-p="spuntino">Spuntino</button>
+        <button type="button" data-p="pranzo">Pranzo</button>
+        <button type="button" data-p="merenda">Merenda</button>
+        <button type="button" data-p="cena">Cena</button>
+      </div>
+      <h3>Giorno</h3>
+      <input type="date" id="v-giorno" aria-label="Giorno">
+      <button class="go" id="v-salva" type="button">Salva le modifiche</button>
+    </div>
+    <button class="go sek" id="v-ancora" type="button">Mangiato di nuovo (oggi)</button>
+    <button class="go bad" id="v-cancella" type="button">Cancella</button>
+  </div>
+</div>
+
+<!-- ============ Invio ============ -->
+<div class="blatt" id="sync-blatt" hidden>
+  <div class="blatt-in">
+    <div class="blatt-kopf"><b>Voci inviate</b>
+      <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button></div>
+    <p class="hint" id="q-info2">—</p>
+    <ul id="log" class="log"></ul>
+    <button class="go sek" id="flush2" type="button">Invia adesso</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="base.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
