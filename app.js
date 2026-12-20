@@ -43,6 +43,21 @@ function daProdotto(pid, g){
 }
 const scala = (v, f) => { const o = { ...v }; VALORI.forEach(k => { if (o[k] != null) o[k] = Math.round(o[k] * f * 10) / 10; }); return o; };
 
+// Nuovi grammi per ogni ingrediente (null = uguale, 0 = tolto) -> voce ricalcolata dai valori di ogni ingrediente
+function conIngredienti(v, grammi){
+  const det = [], t = { kcal: 0, protein: 0, kh: 0, fett: 0, ballaststoffe: 0, ca: 0 };
+  let tot = 0;
+  v.dettaglio.forEach((d, i) => {
+    const g = grammi[i] == null ? d.g : num(grammi[i]);
+    if (!(g > 0)) return;
+    const f = d.g > 0 ? g / d.g : 1, nd = { ...d, g };
+    ["kcal", "protein", "kh", "fett", "ballaststoffe", "ca"].forEach(k => { if (d[k] != null) nd[k] = d[k] * f; });
+    det.push(nd); tot += g;
+    Object.keys(t).forEach(k => t[k] += num(nd[k]));
+  });
+  return { ...t, dettaglio: det, quantita: Math.round(tot * 10) / 10 };
+}
+
 function vociDelGiorno(g){
   const srv = cache.giorni[g] || { voci: [] };
   const fatti = new Set(cache.stato.fatti || []);
@@ -70,12 +85,17 @@ function vociDelGiorno(g){
       const i = voci.findIndex(v => v.id === p.ref);
       if (i < 0) continue;
       const v = voci[i];
-      if (p.grammi != null && v.quantita){
+      if (Array.isArray(p.ingredienti) && v.dettaglio){
+        Object.assign(v, conIngredienti(v, p.ingredienti));
+      } else if (p.grammi != null && v.quantita){
         const f = p.grammi / v.quantita;
         Object.assign(v, scala(v, f), { quantita: p.grammi });
       }
       if (p.pasto) v.pasto = p.pasto;
       if (p.giorno && p.giorno !== g) voci.splice(i, 1);
+    } else if (p.type === "correzione"){
+      const v = voci.find(v => v.id === p.ref);
+      if (v) v.correzione = "attesa";
     } else if (p.type === "cancella"){
       voci = voci.filter(v => v.id !== p.ref);
     }
@@ -188,6 +208,8 @@ function rigaVoce(v){
   if (v.stato === "attesa"){ destra = `…<small>in stima</small>`; sotto = "⏳ Claude sta stimando"; }
   else if (v.stato === "errore"){ destra = `?`; sotto = "⚠️ " + (v.nota || "stima non riuscita"); }
   else destra = `${tondo(v.kcal)}<small>${uno(v.protein)} g prot · ${tondo(v.ca)} mg Ca</small>`;
+  if (v.correzione === "attesa") sotto = "⏳ Claude sta correggendo";
+  else if (v.correzione === "errore") sotto = "⚠️ correzione non riuscita: riprova con altre parole";
   return `<button type="button" class="riga ${v.stato === "attesa" ? "attesa" : v.stato === "errore" ? "errore" : ""}" data-id="${esc(v.id)}">
     ${v.anteprima ? `<img src="${v.anteprima}" alt="">` : ""}
     <span class="n"><b>${esc(v.nome)}</b><small>${esc(sotto)}</small></span><span class="v">${destra}</span></button>`;
@@ -232,7 +254,7 @@ function controllaPresto(){
     await carica();
     const fatti = new Set(cache.stato.fatti || []);
     const aperte = queue.some(e => e.kind === "json" && !fatti.has(e.id) && Date.now() - new Date(e.logged).getTime() < 15 * 60000);
-    const inStima = (cache.giorni[cur]?.voci || []).some(v => v.stato === "attesa");
+    const inStima = (cache.giorni[cur]?.voci || []).some(v => v.stato === "attesa" || v.correzione === "attesa");
     if (aperte || inStima) controllaPresto();
   }, 30000);
 }
@@ -344,10 +366,11 @@ function apriVoce(id){
   const v = vociDelGiorno(cur).voci.find(x => x.id === id); if (!v) return;
   voceAperta = v;
   $("#v-titolo").textContent = v.nome;
-  const det = (v.dettaglio || []).map(d => `<li>${esc(d.nome)} <small>${uno(d.g)} g · ${tondo(d.kcal)} kcal</small></li>`).join("");
+  const conValori = (v.dettaglio || []).length > 0 && v.dettaglio.every(d => d.protein !== undefined);
+  const det = conValori ? "" : (v.dettaglio || []).map(d => `<li>${esc(d.nome)} <small>${uno(d.g)} g · ${tondo(d.kcal)} kcal</small></li>`).join("");
   $("#v-info").innerHTML = v.stato === "attesa" ? `<p class="hint">⏳ Claude sta ancora stimando questa voce.</p>`
     : v.stato === "errore" ? `<p class="avviso">${esc(v.nota || "Stima non riuscita.")} Puoi cancellarla e riprovare con più dettagli.</p>`
-    : `<p><b>${tondo(v.kcal)} kcal</b> · ${uno(v.protein)} g proteine · ${uno(v.kh)} g carboidrati · ${uno(v.fett)} g grassi · ${v.ca == null ? "calcio ?" : tondo(v.ca) + " mg calcio"}</p>
+    : `${v.correzione === "attesa" ? `<p class="hint">⏳ Claude sta correggendo questa voce: tra poco i numeri cambiano.</p>` : ""}<p id="v-tot"><b>${tondo(v.kcal)} kcal</b> · ${uno(v.protein)} g proteine · ${uno(v.kh)} g carboidrati · ${uno(v.fett)} g grassi · ${v.ca == null ? "calcio ?" : tondo(v.ca) + " mg calcio"}</p>
        ${det ? `<ul class="log">${det}</ul>` : ""}${v.nota ? `<p class="hint">${esc(v.nota)}</p>` : ""}`;
   const puoModificare = v.stato !== "attesa" && v.stato !== "errore" && v.quantita;
   $("#v-modifica").hidden = !puoModificare;
@@ -357,13 +380,46 @@ function apriVoce(id){
     $("#v-q-lab").textContent = v.tipo === "stima" ? "Quantità (tutto il piatto)" : "Quantità";
     segSet("#v-pasto", "p", v.pasto); $("#v-giorno").value = cur;
   }
+  $("#v-ingr-box").hidden = !(puoModificare && conValori);
+  $("#v-ingr").innerHTML = conValori ? v.dettaglio.map((d, i) => `<label class="ingr"><span>${esc(d.nome)}<small></small></span>
+      <input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" value="${String(Math.round(d.g * 10) / 10).replace(".", ",")}"><i>g</i></label>`).join("") : "";
+  $$("#v-ingr input").forEach(inp => inp.oninput = () => aggiornaIngr("ingr"));
+  $("#v-q").oninput = conValori ? () => aggiornaIngr("tot") : null;
+  if (conValori && puoModificare) aggiornaIngr();
+  $("#v-corr-box").hidden = v.stato === "attesa" || v.stato === "errore" || v.tipo === "acqua";
+  $("#v-corr").value = "";
   $("#v-ancora").hidden = !puoModificare;
   apriBlatt("voce");
 }
+// grammi scritti negli ingredienti (o quantità totale cambiata: tutti in proporzione) -> totali in alto
+function grammiIngr(){ return $$("#v-ingr input").map(inp => num(inp.value)); }
+function aggiornaIngr(da){
+  const v = voceAperta; if (!v || !v.dettaglio) return;
+  if (da === "tot"){
+    const q = num($("#v-q").value), base = v.dettaglio.reduce((a, d) => a + d.g, 0);
+    if (q > 0 && base > 0) $$("#v-ingr input").forEach((inp, i) => inp.value = String(Math.round(v.dettaglio[i].g * q / base * 10) / 10).replace(".", ","));
+  }
+  const gg = grammiIngr(), n = conIngredienti(v, gg);
+  if (da === "ingr") $("#v-q").value = String(n.quantita).replace(".", ",");
+  $$("#v-ingr .ingr").forEach((r, i) => {
+    const d = v.dettaglio[i], g = gg[i], f = d.g > 0 ? g / d.g : 0;
+    r.querySelector("small").textContent = g > 0 ? `${tondo(d.kcal * f)} kcal · ${uno(num(d.protein) * f)} g prot` + (d.ca != null ? ` · ${tondo(d.ca * f)} mg Ca` : "") : "tolto";
+  });
+  $("#v-tot").innerHTML = `<b>${tondo(n.kcal)} kcal</b> · ${uno(n.protein)} g proteine · ${uno(n.kh)} g carboidrati · ${uno(n.fett)} g grassi · ${tondo(n.ca)} mg calcio`;
+}
+$("#v-corr-invia").onclick = async () => {
+  const t = $("#v-corr").value.trim();
+  if (!t){ toast("Scrivi prima cosa deve correggere Claude"); return; }
+  await eintragen({ type: "correzione", ref: voceAperta.id, testo: t });
+  chiudiBlatt("voce");
+  toast("Mandato a Claude: tra 1–2 minuti i numeri cambiano");
+};
 $("#v-salva").onclick = async () => {
   const v = voceAperta, q = num($("#v-q").value), pasto = segGet("#v-pasto", "p"), giorno = $("#v-giorno").value;
   const m = { type: "modifica", ref: v.id };
-  if (q > 0 && Math.abs(q - v.quantita) > 0.01) m.grammi = q;
+  const ingr = $("#v-ingr-box").hidden ? null : grammiIngr();
+  if (ingr && ingr.some((g, i) => Math.abs(g - v.dettaglio[i].g) > 0.05)) m.ingredienti = ingr;
+  else if (q > 0 && Math.abs(q - v.quantita) > 0.01) m.grammi = q;
   if (pasto && pasto !== v.pasto) m.pasto = pasto;
   if (giorno && giorno !== cur) m.giorno = giorno;
   if (Object.keys(m).length === 2){ chiudiBlatt("voce"); return; }

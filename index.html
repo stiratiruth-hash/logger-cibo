@@ -9,11 +9,11 @@
 <!-- niente apple-mobile-web-app-status-bar-style: rende sfocato il bordo in alto (esperienza di Leone) -->
 <link rel="apple-touch-icon" href="icona.png">
 <title>Diario cibo</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header>
-  <span class="brand">Diario<small>v1</small></span>
+  <span class="brand">Diario<small>v2</small></span>
   <button type="button" id="sync" aria-label="Voci inviate"><span class="dot"></span><span id="syncTxt">—</span></button>
   <button class="icon-btn" id="zahnrad" type="button" aria-label="Impostazioni">⚙︎</button>
 </header>
@@ -175,6 +175,11 @@
       <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button></div>
     <div id="v-info"></div>
     <div id="v-modifica">
+      <div id="v-ingr-box" hidden>
+        <h3>Ingredienti</h3>
+        <p class="hint">Cambia i grammi di quello che è sbagliato (0 = toglilo). I totali si aggiornano subito.</p>
+        <div id="v-ingr"></div>
+      </div>
       <h3 id="v-q-lab">Quantità</h3>
       <div class="ze-feld"><input type="text" id="v-q" inputmode="decimal" autocomplete="off" aria-label="Quantità"><span id="v-q-unita">g</span></div>
       <h3>Pasto</h3>
@@ -188,6 +193,12 @@
       <h3>Giorno</h3>
       <input type="date" id="v-giorno" aria-label="Giorno">
       <button class="go" id="v-salva" type="button">Salva le modifiche</button>
+    </div>
+    <div id="v-corr-box">
+      <h3>✎ Claude, correggi</h3>
+      <p class="hint">Scrivi o detta cosa è sbagliato: Claude rifà il calcolo di questa voce in 1–2 minuti.</p>
+      <textarea id="v-corr" aria-label="Correzione per Claude" placeholder="Es.: il piatto era 250 g e l'80 % era carne · era la lasagna già pronta, 300 g · c'erano anche 20 g di parmigiano"></textarea>
+      <button class="go" id="v-corr-invia" type="button">Manda a Claude</button>
     </div>
     <button class="go sek" id="v-ancora" type="button">Mangiato di nuovo (oggi)</button>
     <button class="go bad" id="v-cancella" type="button">Cancella</button>
@@ -207,7 +218,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="base.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="base.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
