@@ -12,6 +12,17 @@ let cache = ls.get(CK, { prodotti: {}, stato: {}, oura: {}, giorni: {} });
 const salvaCache = () => { if (!ls.set(CK, cache)){ cache.giorni = {}; ls.set(CK, cache); } };
 let cur = oggi(), segueOggi = true;
 
+// Integratori di Ruth (20/12/2026). kcal/protein solo dove contano (collagene in polvere: 12 g = 10 g collagene + 200 mg magnesio)
+const INTEGRATORI = [
+  { k: "mg_m", nome: "Magnesio", quando: "mattina", dose: "200 mg" },
+  { k: "mg_s", nome: "Magnesio", quando: "sera", dose: "200 mg" },
+  { k: "collagene", nome: "Collagene + magnesio", dose: "1 misurino (12 g)", kcal: 40, protein: 9 },
+  { k: "omega3", nome: "Omega-3", dose: "1 capsula" },
+  { k: "d3k2", nome: "Vitamina D + K2", gocce: [3, 4, 5] },
+  { k: "q10", nome: "Coenzima Q10", dose: "200 mg" },
+  { k: "creatina", nome: "Creatina", dose: "3 g" },
+];
+
 const PASTI = ["colazione", "spuntino", "pranzo", "merenda", "cena"];
 const NOME_PASTO = { colazione: "Colazione", spuntino: "Spuntino", pranzo: "Pranzo", merenda: "Merenda", cena: "Cena" };
 function pastoDaOra(d = new Date()){
@@ -81,6 +92,9 @@ function vociDelGiorno(g){
       if (rif) voci.push({ ...rif, id: p.id, ts: p.ts, pasto: p.pasto, stato: "locale" });
     } else if (p.type === "acqua" && giornoP === g){
       voci.push({ id: p.id, ts: p.ts, tipo: "acqua", quantita: p.ml, unita: "ml", ca: Math.round(p.ml * p.ca_l / 1000), stato: "locale" });
+    } else if (p.type === "integratore" && giornoP === g){
+      voci.push({ id: p.id, ts: p.ts, tipo: "integratore", nome: p.nome, chiave: p.k, dose: p.dose,
+                  kcal: p.kcal || 0, protein: p.protein || 0, stato: "locale" });
     } else if (p.type === "modifica"){
       const i = voci.findIndex(v => v.id === p.ref);
       if (i < 0) continue;
@@ -173,9 +187,11 @@ function render(){
   $("#acqua-ml").textContent = `${tondo(t.acqua)} ml`;
   $("#acqua-ca").textContent = t.caAcqua ? `· ${tondo(t.caAcqua)} mg calcio` : "";
 
+  disegnaIntegratori(voci);
+
   // Pasti
   const perPasto = {};
-  voci.filter(v => v.tipo !== "acqua").forEach(v => (perPasto[v.pasto || "spuntino"] ||= []).push(v));
+  voci.filter(v => v.tipo !== "acqua" && v.tipo !== "integratore").forEach(v => (perPasto[v.pasto || "spuntino"] ||= []).push(v));
   $("#pasti").innerHTML = PASTI.filter(p => perPasto[p]).map(p => {
     const vs = perPasto[p].sort((a, b) => a.ts < b.ts ? -1 : 1);
     const k = vs.reduce((s, v) => s + num(v.kcal), 0);
@@ -201,6 +217,36 @@ function render(){
   // Nutrienti
   $("#nutrienti-in").innerHTML = disegnaMicro(micro);
   $("#stand").textContent = stand ? `Conti aggiornati alle ${new Date(stand).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : "";
+}
+function disegnaIntegratori(voci){
+  const presi = {};
+  voci.filter(v => v.tipo === "integratore").forEach(v => { presi[v.chiave] = v; });
+  const n = INTEGRATORI.filter(i => presi[i.k]).length;
+  const ora = v => v.ts.slice(11, 16);
+  $("#int-conta").textContent = `${n} / ${INTEGRATORI.length}`;
+  $("#int-lista").innerHTML = INTEGRATORI.map(i => {
+    const v = presi[i.k];
+    const titolo = `<span class="n"><b>${esc(i.nome)}${i.quando ? ` <small>${i.quando}</small>` : ""}</b>`;
+    if (i.gocce && !v) return `<div class="riga int-riga">${titolo}<small>gocce di oggi:</small></span>
+      <span class="int-gocce">${i.gocce.map(g => `<button class="chip" type="button" data-k="${i.k}" data-g="${g}">${g}</button>`).join("")}</span></div>`;
+    const sotto = v ? `${esc(v.dose || "")} · preso alle ${ora(v)}` : esc(i.dose) + (i.kcal ? ` · ${i.kcal} kcal, ${i.protein} g prot` : "");
+    return `<button type="button" class="riga int-riga${v ? " preso" : ""}" data-k="${i.k}">${titolo}<small>${sotto}</small></span>
+      <span class="int-segno">${v ? "✓" : "○"}</span></button>`;
+  }).join("");
+  $$("#int-lista button[data-k]").forEach(b => b.onclick = () => toccaIntegratore(b.dataset.k, b.dataset.g ? +b.dataset.g : null, presi[b.dataset.k]));
+}
+async function toccaIntegratore(k, gocce, preso){
+  const i = INTEGRATORI.find(x => x.k === k); if (!i) return;
+  if (preso){
+    if (!await chiedi(`Togliere "${i.nome}${i.quando ? " " + i.quando : ""}" da questo giorno?`, "Togli")) return;
+    await eintragen({ type: "cancella", ref: preso.id }, { quiet: true });
+    toast("Tolto"); return;
+  }
+  const p = { type: "integratore", k, nome: i.nome + (i.quando ? " " + i.quando : ""), dose: gocce ? `${gocce} gocce` : i.dose };
+  if (gocce) p.gocce = gocce;
+  if (i.kcal){ p.kcal = i.kcal; p.protein = i.protein; }
+  await eintragen(p, { ts: tsPerGiorno(cur), quiet: true });
+  toast(`✓ ${p.nome}`);
 }
 function rigaVoce(v){
   const q = v.quantita ? `${uno(v.quantita)} ${v.unita || "g"}` : "";
@@ -454,7 +500,7 @@ function renderSync(){
   const info = !ls.raw(TK) ? "Manca la chiave: inseriscila nelle impostazioni."
     : offen.length ? `${offen.length} ancora da inviare${err.length ? ` · ultimo errore: ${err[0].error}` : ""}` : "Tutto inviato.";
   $("#q-info").textContent = info; $("#q-info2").textContent = info;
-  const nomi = { cibo: "Cibo", stima: "Da stimare", etichetta: "Etichetta", acqua: "Acqua", modifica: "Modifica", cancella: "Cancellazione", ripeti: "Di nuovo" };
+  const nomi = { cibo: "Cibo", stima: "Da stimare", etichetta: "Etichetta", acqua: "Acqua", modifica: "Modifica", cancella: "Cancellazione", ripeti: "Di nuovo", integratore: "Integratore", correzione: "Correzione" };
   $("#log").innerHTML = queue.filter(e => e.kind === "json").slice(-25).reverse().map(e =>
     `<li><span>${nomi[e.payload.type] || e.payload.type} <small>${e.ts.slice(11, 16)} · ${etichettaGiorno(e.ts.slice(0, 10))}</small></span>
       <span>${e.sent ? "✓" : e.error ? `<span class="err">${esc(e.error)}</span>` : "…"}</span></li>`).join("") || "<li>Niente.</li>";

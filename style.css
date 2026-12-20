@@ -155,3 +155,11 @@ textarea{min-height:92px;resize:vertical}
 .ingr span small{display:block;color:var(--muted);font-size:12px}
 .ingr input{width:84px;margin:0;text-align:right;font-weight:700;padding:8px 10px}
 .ingr i{font-style:normal;color:var(--muted);font-size:14px}
+
+/* Integratori (v3) */
+.int-riga .n small{color:var(--muted)}
+.int-riga .n b small{font-weight:400;color:var(--muted)}
+.int-segno{font-size:20px;color:var(--muted);min-width:28px;text-align:center}
+.int-riga.preso .int-segno{color:var(--accent);font-weight:700}
+.int-riga.preso b{color:var(--accent)}
+.int-gocce{display:flex;gap:6px}
