@@ -14,7 +14,7 @@ let cur = oggi(), segueOggi = true;
 
 // Integratori di Ruth (20/12/2026). kcal/protein solo dove contano (collagene in polvere: 12 g = 10 g collagene + 200 mg magnesio)
 const INTEGRATORI = [
-  { k: "mg_m", nome: "Magnesio", quando: "mattina", dose: "200 mg" },
+// (20/12 sera: per ora solo la capsula della sera; la mattina il magnesio arriva dal collagene)
   { k: "mg_s", nome: "Magnesio", quando: "sera", dose: "200 mg" },
   { k: "collagene", nome: "Collagene + magnesio", dose: "1 misurino (12 g)", kcal: 40, protein: 9 },
   { k: "omega3", nome: "Omega-3", dose: "1 capsula" },
