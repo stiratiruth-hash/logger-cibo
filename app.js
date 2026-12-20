@@ -23,6 +23,10 @@ const INTEGRATORI = [
   { k: "creatina", nome: "Creatina", dose: "3 g" },
 ];
 
+// Misure (20/12/2026): peso scritto a mano + 5 circonferenze
+const MISURE = [["peso", "Peso", "kg"], ["vita", "Vita", "cm"], ["fianchi", "Fianchi", "cm"],
+                ["pancia", "Pancia (all'ombelico)", "cm"], ["coscia", "Coscia", "cm"], ["braccio", "Braccio", "cm"]];
+
 const PASTI = ["colazione", "spuntino", "pranzo", "merenda", "cena"];
 const NOME_PASTO = { colazione: "Colazione", spuntino: "Spuntino", pranzo: "Pranzo", merenda: "Merenda", cena: "Cena" };
 function pastoDaOra(d = new Date()){
@@ -188,6 +192,7 @@ function render(){
   $("#acqua-ca").textContent = t.caAcqua ? `· ${tondo(t.caAcqua)} mg calcio` : "";
 
   disegnaIntegratori(voci);
+  disegnaMisureCard();
 
   // Pasti
   const perPasto = {};
@@ -248,6 +253,62 @@ async function toccaIntegratore(k, gocce, preso){
   await eintragen(p, { ts: tsPerGiorno(cur), quiet: true });
   toast(`✓ ${p.nome}`);
 }
+// ---------- Misure ----------
+// storico = misure dal server + quelle ancora in coda sul telefono; una riga per giorno, l'ultima vince
+function storicoMisure(){
+  const per = {};
+  (cache.misure || []).forEach(r => per[r.giorno] = { ...r });
+  const fatti = new Set(cache.stato.fatti || []);
+  queue.filter(e => e.kind === "json" && e.payload.type === "misure" && !fatti.has(e.id)).map(e => e.payload)
+    .sort((a, b) => a.ts < b.ts ? -1 : 1).forEach(p => {
+      const g = p.ts.slice(0, 10), r = per[g] ||= { giorno: g };
+      MISURE.forEach(([k]) => { if (p[k] != null) r[k] = p[k]; });
+    });
+  return Object.values(per).sort((a, b) => a.giorno < b.giorno ? 1 : -1);
+}
+const giornoCorto = g => new Date(g + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "2-digit" });
+function differenza(st, k, un){
+  const conK = st.filter(r => r[k] != null);
+  if (conK.length < 2) return "";
+  const d = Math.round((conK[0][k] - conK[conK.length - 1][k]) * 10) / 10;
+  return d === 0 ? " <small>= inizio</small>" : ` <small>${d > 0 ? "+" : "−"}${uno(Math.abs(d))} ${un} dall'inizio</small>`;
+}
+function disegnaMisureCard(){
+  const st = storicoMisure(), u = st[0];
+  $("#misure-card").innerHTML = `<div class="pasto-kopf"><span>📏 Misure</span><small>${u ? "ultime: " + giornoCorto(u.giorno) : ""}</small></div>
+    ${u ? `<div class="nt">${MISURE.map(([k, nome, un]) => {
+      const r = st.find(x => x[k] != null);
+      return r ? `<span>${nome}</span><span>${uno(r[k])} ${un}${differenza(st, k, un)}</span>` : "";
+    }).join("")}</div>` : `<p class="hint" style="margin:0">Ancora nessuna misura.</p>`}
+    <button class="go sek" id="apri-misure" type="button">${u ? "Nuove misure" : "Scrivi le misure"}</button>`;
+  $("#apri-misure").onclick = apriMisure;
+}
+function apriMisure(){
+  const st = storicoMisure();
+  $("#m-giorno").value = cur;
+  $("#m-campi").innerHTML = MISURE.map(([k, nome, un]) => {
+    const r = st.find(x => x[k] != null);
+    return `<label>${nome} <span><input data-k="${k}" inputmode="decimal" autocomplete="off" placeholder="${r ? uno(r[k]) : ""}"> ${un}</span></label>`;
+  }).join("");
+  $("#m-storico").innerHTML = st.length ? `<div class="m-tab"><span></span>${MISURE.map(([, nome]) => `<b>${nome.split(" ")[0]}</b>`).join("")}
+    ${st.slice(0, 12).map(r => `<span>${giornoCorto(r.giorno)}</span>${MISURE.map(([k]) => `<span>${r[k] != null ? uno(r[k]) : "–"}</span>`).join("")}`).join("")}</div>`
+    : `<p class="hint">Qui vedrai le misure di ogni volta.</p>`;
+  apriBlatt("misure");
+}
+$("#m-salva").onclick = async () => {
+  const p = { type: "misure" };
+  $$("#m-campi input").forEach(inp => { const v = num(inp.value); if (v > 0) p[inp.dataset.k] = v; });
+  if (Object.keys(p).length === 1){ toast("Scrivi almeno una misura"); return; }
+  const g = $("#m-giorno").value || cur;
+  await eintragen(p, { ts: tsPerGiorno(g), quiet: true });
+  // il peso nuovo vale anche per le proteine dei profili Deficit/Crescita
+  if (p.peso && g >= (imp.peso_giorno || "")){
+    imp = { ...imp, peso: p.peso, peso_giorno: g }; ls.set(SK, imp);
+    if (ls.raw(TK)) scriviFile("impostazioni.json", imp, "impostazioni").catch(() => {});
+  }
+  chiudiBlatt("misure"); render(); toast("Misure salvate");
+};
+
 function rigaVoce(v){
   const q = v.quantita ? `${uno(v.quantita)} ${v.unita || "g"}` : "";
   let destra, sotto = q;
@@ -279,9 +340,10 @@ async function carica(){
   if (caricando || !ls.raw(TK)) return;
   caricando = true;
   try {
-    const [stato, prodotti, oura, giorno] = await Promise.all([
+    const [stato, prodotti, oura, giorno, misure] = await Promise.all([
       leggi("feedback/stato.json"), leggi("feedback/prodotti.json"), leggi("feedback/oura.json"),
-      leggi(`feedback/giorni/${cur}.json`)]);
+      leggi(`feedback/giorni/${cur}.json`), leggi("feedback/misure.json")]);
+    if (misure) cache.misure = misure.misure || [];
     if (stato) cache.stato = stato;
     if (prodotti) cache.prodotti = prodotti.prodotti || {};
     if (oura) cache.oura = oura;
@@ -500,7 +562,7 @@ function renderSync(){
   const info = !ls.raw(TK) ? "Manca la chiave: inseriscila nelle impostazioni."
     : offen.length ? `${offen.length} ancora da inviare${err.length ? ` · ultimo errore: ${err[0].error}` : ""}` : "Tutto inviato.";
   $("#q-info").textContent = info; $("#q-info2").textContent = info;
-  const nomi = { cibo: "Cibo", stima: "Da stimare", etichetta: "Etichetta", acqua: "Acqua", modifica: "Modifica", cancella: "Cancellazione", ripeti: "Di nuovo", integratore: "Integratore", correzione: "Correzione" };
+  const nomi = { cibo: "Cibo", stima: "Da stimare", etichetta: "Etichetta", acqua: "Acqua", modifica: "Modifica", cancella: "Cancellazione", ripeti: "Di nuovo", integratore: "Integratore", misure: "Misure", correzione: "Correzione" };
   $("#log").innerHTML = queue.filter(e => e.kind === "json").slice(-25).reverse().map(e =>
     `<li><span>${nomi[e.payload.type] || e.payload.type} <small>${e.ts.slice(11, 16)} · ${etichettaGiorno(e.ts.slice(0, 10))}</small></span>
       <span>${e.sent ? "✓" : e.error ? `<span class="err">${esc(e.error)}</span>` : "…"}</span></li>`).join("") || "<li>Niente.</li>";

@@ -163,3 +163,9 @@ textarea{min-height:92px;resize:vertical}
 .int-riga.preso .int-segno{color:var(--accent);font-weight:700}
 .int-riga.preso b{color:var(--accent)}
 .int-gocce{display:flex;gap:6px}
+
+/* Misure (v5) */
+#misure-card .go{margin-top:10px}
+.m-tab{display:grid;grid-template-columns:auto repeat(6,1fr);gap:4px 8px;font-size:13px;overflow-x:auto}
+.m-tab b{font-size:11.5px;color:var(--muted);font-weight:600}
+.m-tab span{white-space:nowrap}

@@ -9,11 +9,11 @@
 <!-- niente apple-mobile-web-app-status-bar-style: rende sfocato il bordo in alto (esperienza di Leone) -->
 <link rel="apple-touch-icon" href="icona.png">
 <title>Diario cibo</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
-  <span class="brand">Diario<small>v4</small></span>
+  <span class="brand">Diario<small>v5</small></span>
   <button type="button" id="sync" aria-label="Voci inviate"><span class="dot"></span><span id="syncTxt">—</span></button>
   <button class="icon-btn" id="zahnrad" type="button" aria-label="Impostazioni">⚙︎</button>
 </header>
@@ -47,6 +47,8 @@
 
   <div id="pasti"></div>
   <div id="etichette"></div>
+
+  <div class="card pasto-card" id="misure-card"></div>
 
   <details class="card" id="nutrienti">
     <summary>Nutrienti del giorno</summary>
@@ -101,7 +103,7 @@
     <p class="hint" id="q-info">—</p>
     <button class="go sek" id="flush" type="button">Invia adesso</button>
     <button class="go sek" id="ricalcola" type="button">Ricalcola i conti</button>
-    <p class="hint">Versione 4 · dicembre 2026</p>
+    <p class="hint">Versione 5 · dicembre 2026</p>
   </div>
   <button class="go sek" id="s-chiudi" type="button">Torna al diario</button>
 </section>
@@ -210,6 +212,21 @@
   </div>
 </div>
 
+<!-- ============ Misure ============ -->
+<div class="blatt" id="misure" hidden>
+  <div class="blatt-in blatt-hoch">
+    <div class="blatt-kopf"><b>📏 Misure</b>
+      <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button></div>
+    <p class="hint">Prendile sempre nello stesso modo: la mattina, a digiuno, dopo il bagno, metro appoggiato senza stringere. Scrivi solo quelle che hai preso (in grigio le ultime).</p>
+    <div class="campi" id="m-campi"></div>
+    <h3>Giorno</h3>
+    <input type="date" id="m-giorno" aria-label="Giorno delle misure">
+    <button class="go" id="m-salva" type="button">Salva le misure</button>
+    <h3>Storico</h3>
+    <div id="m-storico"></div>
+  </div>
+</div>
+
 <!-- ============ Invio ============ -->
 <div class="blatt" id="sync-blatt" hidden>
   <div class="blatt-in">
@@ -223,7 +240,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="base.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="base.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

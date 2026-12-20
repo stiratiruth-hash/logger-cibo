@@ -2,7 +2,7 @@
 // Script classico: const/function in alto sono visibili anche in app.js (ordine in index.html).
 // Ripreso e ridotto da gemeinsam.js di Leone.
 "use strict";
-const VERSION = 4;
+const VERSION = 5;
 const OWNER = "stiratiruth-hash", REPO = "logger-cibo-dati";
 const QK = "lc.coda.v1", TK = "lc.token.v1", SK = "lc.impostazioni.v1", CK = "lc.cache.v1", UK = "lc.usati.v1";
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
