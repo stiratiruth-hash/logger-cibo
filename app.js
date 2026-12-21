@@ -377,7 +377,7 @@ $$(".blatt").forEach(b => {
 function segSet(sel, key, val){ $$(sel + " > button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset[key] === val))); }
 function segGet(sel, key){ const b = $$(sel + " > button").find(x => x.getAttribute("aria-pressed") === "true"); return b ? b.dataset[key] : null; }
 function segOn(sel, key, fn){ $$(sel + " > button").forEach(b => b.addEventListener("click", () => { segSet(sel, key, b.dataset[key]); fn && fn(b.dataset[key]); })); }
-segOn("#pasto", "p"); segOn("#v-pasto", "p");
+segOn("#pasto", "p"); segOn("#v-pasto", "p"); segOn("#t-unita", "u");
 
 // ---------- + Mangiato ----------
 let scelto = null, listaTipo = "recenti";
@@ -440,13 +440,17 @@ $("#p-invia").onclick = async () => {
   chiudiBlatt("plus");
 };
 $$("#plus-knoepfe [data-box]").forEach(b => b.onclick = () => {
-  plusVista("testo"); fotoPiatto.reset(); $("#t-testo").value = "";
+  plusVista("testo"); fotoPiatto.reset(); $("#t-testo").value = ""; $("#t-g").value = ""; segSet("#t-unita", "u", "g");
   if (b.dataset.box === "foto") $("#t-fotos [data-a=cam]").click(); else $("#t-testo").focus();
 });
 $("#t-invia").onclick = async () => {
-  const testo = $("#t-testo").value.trim(), fotos = fotoPiatto.get();
+  let testo = $("#t-testo").value.trim();
+  const fotos = fotoPiatto.get(), q = num($("#t-g").value), u = segGet("#t-unita", "u") || "g";
   if (!testo && !fotos.length){ toast("Scrivi qualcosa o aggiungi una foto"); return; }
-  await eintragen({ type: "stima", pasto: segGet("#pasto", "p"), testo }, { fotos, ts: tsPerGiorno(cur) });
+  // la quantità scritta da Ruth va nel testo per Claude: così non la indovina
+  const extra = q > 0 ? { quantita: q, unita: u } : {};
+  if (q > 0) testo = `${testo || "Piatto della foto"} — quantità: ${uno(q)} ${u}`;
+  await eintragen({ type: "stima", pasto: segGet("#pasto", "p"), testo, ...extra }, { fotos, ts: tsPerGiorno(cur) });
   fotoPiatto.reset(); chiudiBlatt("plus");
 };
 

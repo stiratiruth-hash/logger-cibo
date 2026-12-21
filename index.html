@@ -9,11 +9,11 @@
 <!-- niente apple-mobile-web-app-status-bar-style: rende sfocato il bordo in alto (esperienza di Leone) -->
 <link rel="apple-touch-icon" href="icona.png">
 <title>Diario cibo</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
-  <span class="brand">Diario<small>v5</small></span>
+  <span class="brand">Diario<small>v6</small></span>
   <button type="button" id="sync" aria-label="Voci inviate"><span class="dot"></span><span id="syncTxt">—</span></button>
   <button class="icon-btn" id="zahnrad" type="button" aria-label="Impostazioni">⚙︎</button>
 </header>
@@ -103,7 +103,7 @@
     <p class="hint" id="q-info">—</p>
     <button class="go sek" id="flush" type="button">Invia adesso</button>
     <button class="go sek" id="ricalcola" type="button">Ricalcola i conti</button>
-    <p class="hint">Versione 5 · dicembre 2026</p>
+    <p class="hint">Versione 6 · dicembre 2026</p>
   </div>
   <button class="go sek" id="s-chiudi" type="button">Torna al diario</button>
 </section>
@@ -154,6 +154,11 @@
 
     <div id="box-testo" class="box" hidden>
       <textarea id="t-testo" aria-label="Cosa hai mangiato" placeholder="Es.: pasta al pomodoro, circa 80 g di pasta, un filo d'olio e parmigiano"></textarea>
+      <div class="t-quanto">
+        <span>Quanto <small>(facoltativo)</small></span>
+        <input type="text" id="t-g" inputmode="decimal" autocomplete="off" aria-label="Quantità" placeholder="es. 200">
+        <div class="seg" id="t-unita"><button type="button" data-u="g" aria-pressed="true">g</button><button type="button" data-u="ml">ml</button></div>
+      </div>
       <div id="t-fotos"></div>
       <p class="hint">Puoi anche dettare: tocca il microfono 🎙 sulla tastiera dell'iPhone.</p>
       <button class="go" id="t-invia" type="button">Aggiungi</button>
@@ -240,7 +245,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="base.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="base.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
