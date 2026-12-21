@@ -646,6 +646,108 @@ function mostraImpostazioni(si){
 $("#zahnrad").onclick = () => mostraImpostazioni($("#s-impostazioni").hidden);
 $("#s-chiudi").onclick = () => mostraImpostazioni(false);
 
+
+// ---------- Nutrizionista (v7, 21/12/2026) ----------
+// La domanda va in chat/domande/<id>.json; il workflow "chat" risponde in feedback/chat.json (1–2 minuti).
+const CHK = "lc.chat.v1";
+let chatLoc = ls.get(CHK, { attesa: [], srv: [], letto: "" });   // attesa: domande non ancora risposte
+let chatT = null, chatLeggendo = null;
+const chatSalva = () => ls.set(CHK, chatLoc);
+const BENVENUTO = "Ciao Ruth 🌿 Sono qui per te. Chiedimi cosa mangiare, come stai andando oggi, " +
+  "oppure raccontami come ti senti: guardo il tuo diario e ti rispondo con calma, in un paio di minuti.";
+
+function chatFormato(t){
+  return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-•]\s+/gm, "• ").replace(/\n/g, "<br>");
+}
+function oraDi(ts){ return ts ? ts.slice(11, 16) : ""; }
+function chatRender(){
+  const lista = $("#chat-lista"); if (!lista) return;
+  const fatte = new Set(chatLoc.srv.map(m => m.id));
+  chatLoc.attesa = chatLoc.attesa.filter(d => !fatte.has(d.id));
+  let h = `<div class="bolla lei">${chatFormato(BENVENUTO)}</div>`;
+  for (const m of chatLoc.srv.slice(-30)){
+    h += `<div class="bolla io">${esc(m.domanda)}<small>${oraDi(m.ts)}</small></div>`;
+    h += `<div class="bolla lei${m.errore ? " err" : ""}">${chatFormato(m.risposta || "")}
+      <small>${oraDi(m.ts_risposta)}</small>
+      ${m.errore ? "" : `<button class="leggi" type="button" data-id="${esc(m.id)}">${chatLeggendo === m.id ? "⏹ basta" : "🔊 leggimela"}</button>`}</div>`;
+  }
+  for (const d of chatLoc.attesa){
+    h += `<div class="bolla io">${esc(d.testo)}<small>${oraDi(d.ts)}${d.inviata ? "" : " · in invio…"}</small></div>`;
+    const tanto = Date.now() - new Date(d.ts).getTime() > 6 * 60000;
+    h += `<div class="bolla lei pensa">${d.inviata ? "<i></i><i></i><i></i>" : "Appena c'è rete la mando."}
+      ${tanto ? "<small>Ci sto mettendo più del solito, resta qui: arrivo.</small>" : ""}</div>`;
+  }
+  lista.innerHTML = h;
+  lista.scrollTop = lista.scrollHeight;
+  lista.querySelectorAll(".leggi").forEach(b => b.onclick = () => chatLeggi(b.dataset.id));
+}
+function chatLeggi(id){
+  if (!("speechSynthesis" in window)){ toast("Questo telefono non sa leggere ad alta voce"); return; }
+  speechSynthesis.cancel();
+  if (chatLeggendo === id){ chatLeggendo = null; chatRender(); return; }
+  const m = chatLoc.srv.find(x => x.id === id); if (!m) return;
+  const u = new SpeechSynthesisUtterance(m.risposta.replace(/\*\*/g, "").replace(/^\s*[-•]\s+/gm, ""));
+  u.lang = "it-IT";
+  const voce = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith("it"));
+  if (voce) u.voice = voce;
+  u.onend = u.onerror = () => { chatLeggendo = null; chatRender(); };
+  chatLeggendo = id; speechSynthesis.speak(u); chatRender();
+}
+async function chatManda(d){
+  if (!ls.raw(TK) || !navigator.onLine) return false;
+  try {
+    const r = await gh(`chat/domande/${d.id}.json`, { method: "PUT",
+      body: JSON.stringify({ message: "domanda " + d.ts, content: b64(JSON.stringify({ id: d.id, ts: d.ts, testo: d.testo }, null, 1)) }) });
+    return r.ok || r.status === 422;
+  } catch(e){ return false; }
+}
+async function chatInvia(){
+  const testo = $("#chat-testo").value.trim();
+  if (!testo){ $("#chat-testo").focus(); return; }
+  if (!ls.raw(TK)){ toast("Manca la chiave (⚙︎ Impostazioni)"); return; }
+  const d = { id: newId(), ts: nowIso(), testo, inviata: false };
+  chatLoc.attesa.push(d); chatSalva();
+  $("#chat-testo").value = ""; $("#chat-testo").blur();
+  chatRender();
+  d.inviata = await chatManda(d); chatSalva(); chatRender();
+  if (!d.inviata) toast("Niente rete: la mando appena posso");
+  chatControlla(20000);
+}
+async function chatControlla(dopo = 0){
+  clearTimeout(chatT);
+  if (dopo){ chatT = setTimeout(() => chatControlla(), dopo); return; }
+  // prima rimanda le domande rimaste sul telefono
+  for (const d of chatLoc.attesa.filter(x => !x.inviata)){ d.inviata = await chatManda(d); chatSalva(); }
+  const j = await leggi("feedback/chat.json");
+  if (j && Array.isArray(j.messaggi)){
+    const prima = chatLoc.srv.length ? chatLoc.srv[chatLoc.srv.length - 1].id : "";
+    chatLoc.srv = j.messaggi;
+    const ultima = j.messaggi.length ? j.messaggi[j.messaggi.length - 1].id : "";
+    const aperta = !$("#chat").hidden;
+    if (ultima && ultima !== prima && aperta) chatLoc.letto = ultima;
+    if (ultima && ultima !== prima && !aperta) toast("🌿 La nutrizionista ti ha risposto", 4000);
+    chatSalva();
+  }
+  chatPunto(); chatRender();
+  if (chatLoc.attesa.length && !document.hidden) chatT = setTimeout(() => chatControlla(), 15000);
+}
+function chatPunto(){
+  const ultima = chatLoc.srv.length ? chatLoc.srv[chatLoc.srv.length - 1].id : "";
+  $("#chat-punto").hidden = !(ultima && ultima !== chatLoc.letto);
+}
+$("#apri-chat").onclick = () => {
+  apriBlatt("chat");
+  if (chatLoc.srv.length) chatLoc.letto = chatLoc.srv[chatLoc.srv.length - 1].id;
+  chatSalva(); chatPunto(); chatRender(); chatControlla();
+};
+$("#chat-invia").onclick = chatInvia;
+$$("#chat-idee .chip").forEach(b => b.onclick = () => {
+  const t = $("#chat-testo"); t.value = b.textContent.trim(); t.focus();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && chatLoc.attesa.length) chatControlla(); });
+chatPunto();
+if (chatLoc.attesa.length) chatControlla();
+
 // ---------- Aggiornamento dell'app (icona sulla schermata Home) ----------
 let updZuletzt = 0;
 async function updatePruefen(){

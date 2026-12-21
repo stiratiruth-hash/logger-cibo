@@ -40,9 +40,9 @@ header{display:flex;align-items:center;gap:10px;flex:none;background:var(--bg);
 .icon-btn{border:0;background:none;font-size:22px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
 
 /* Barra in basso */
-#barra{flex:none;display:grid;grid-template-columns:1.4fr 1fr;gap:10px;background:var(--bg);border-top:1px solid var(--line);
+#barra{flex:none;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px;background:var(--bg);border-top:1px solid var(--line);
   padding:10px max(14px,calc((100vw - 620px)/2 + 14px)) calc(10px + env(safe-area-inset-bottom))}
-.barra-btn{border:0;border-radius:14px;padding:14px 8px;font-weight:700;font-size:17px;background:var(--accent);color:#fff}
+.barra-btn{border:0;border-radius:14px;padding:14px 6px;font-weight:700;font-size:16px;position:relative;background:var(--accent);color:#fff}
 .barra-btn.sek{background:var(--accent-soft);color:var(--accent)}
 body.impostazioni #barra{display:none}
 
@@ -176,3 +176,22 @@ textarea{min-height:92px;resize:vertical}
 .t-quanto>span small{color:var(--muted)}
 .t-quanto input{width:80px;text-align:right;margin:0;padding:8px 10px}
 .t-quanto .seg{margin:0;width:auto}
+
+/* Nutrizionista (v7) */
+.punto{position:absolute;top:7px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--warn)}
+.chat-in{display:flex;flex-direction:column}
+.chat-lista{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px 10px}
+.bolla{max-width:86%;padding:10px 13px;border-radius:18px;font-size:16px;line-height:1.45;word-wrap:break-word}
+.bolla.io{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:6px}
+.bolla.lei{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bolla.lei.err{color:var(--muted)}
+.bolla small{display:block;font-size:11px;opacity:.7;margin-top:4px}
+.bolla .leggi{border:0;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:3px 10px;font-size:13px;margin-top:6px}
+.pensa i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted);animation:pensa 1.2s infinite}
+.pensa i:nth-child(2){animation-delay:.2s} .pensa i:nth-child(3){animation-delay:.4s}
+@keyframes pensa{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.chat-idee{display:flex;gap:6px;overflow-x:auto;padding:6px 0;flex:none;scrollbar-width:none}
+.chat-idee .chip{white-space:nowrap;flex:none}
+.chat-scrivi{display:flex;gap:8px;align-items:flex-end;flex:none;padding-top:4px}
+.chat-scrivi textarea{flex:1;min-height:48px;max-height:140px;margin:0}
+.chat-scrivi .go{width:auto;margin:0;padding:12px 16px}

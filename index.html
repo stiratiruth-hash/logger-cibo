@@ -9,11 +9,11 @@
 <!-- niente apple-mobile-web-app-status-bar-style: rende sfocato il bordo in alto (esperienza di Leone) -->
 <link rel="apple-touch-icon" href="icona.png">
 <title>Diario cibo</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header>
-  <span class="brand">Diario<small>v6</small></span>
+  <span class="brand">Diario<small>v7</small></span>
   <button type="button" id="sync" aria-label="Voci inviate"><span class="dot"></span><span id="syncTxt">—</span></button>
   <button class="icon-btn" id="zahnrad" type="button" aria-label="Impostazioni">⚙︎</button>
 </header>
@@ -103,7 +103,7 @@
     <p class="hint" id="q-info">—</p>
     <button class="go sek" id="flush" type="button">Invia adesso</button>
     <button class="go sek" id="ricalcola" type="button">Ricalcola i conti</button>
-    <p class="hint">Versione 6 · dicembre 2026</p>
+    <p class="hint">Versione 7 · dicembre 2026</p>
   </div>
   <button class="go sek" id="s-chiudi" type="button">Torna al diario</button>
 </section>
@@ -112,6 +112,7 @@
 <nav id="barra">
   <button type="button" id="apri-plus" class="barra-btn">＋ Mangiato</button>
   <button type="button" id="apri-etichetta" class="barra-btn sek">🏷️ Etichetta</button>
+  <button type="button" id="apri-chat" class="barra-btn sek">🌿 Chiedi<span class="punto" id="chat-punto" hidden></span></button>
 </nav>
 
 <!-- ============ + Mangiato ============ -->
@@ -232,6 +233,26 @@
   </div>
 </div>
 
+<!-- ============ Nutrizionista (v7) ============ -->
+<div class="blatt" id="chat" hidden>
+  <div class="blatt-in blatt-hoch chat-in">
+    <div class="blatt-kopf"><b>🌿 La tua nutrizionista</b>
+      <button class="icon-btn" data-chiudi type="button" aria-label="Chiudi">×</button></div>
+    <div id="chat-lista" class="chat-lista" aria-live="polite"></div>
+    <div class="chat-idee" id="chat-idee">
+      <button class="chip" type="button">Cosa mangio adesso?</button>
+      <button class="chip" type="button">Come sto andando oggi?</button>
+      <button class="chip" type="button">Ho voglia di dolce</button>
+      <button class="chip" type="button">Oggi sono stanca</button>
+      <button class="chip" type="button">Come arrivo alle proteine?</button>
+    </div>
+    <div class="chat-scrivi">
+      <textarea id="chat-testo" aria-label="La tua domanda" placeholder="Scrivi o detta (🎙 sulla tastiera)…"></textarea>
+      <button class="go" id="chat-invia" type="button">Invia</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ Invio ============ -->
 <div class="blatt" id="sync-blatt" hidden>
   <div class="blatt-in">
@@ -245,7 +266,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="base.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="base.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
